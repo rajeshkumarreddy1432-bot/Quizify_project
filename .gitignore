@@ -1,0 +1,20 @@
+# Environment variables & secrets (keep .env.example as a safe template)
+.env
+.env.*
+server/.env
+!.env.example
+!**/.env.example
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Production build outputs
+dist/
+**/dist/
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
