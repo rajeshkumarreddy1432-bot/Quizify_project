@@ -39,11 +39,17 @@ QUIZIFY uses a classic **MERN** (MongoDB, Express.js, React.js, Node.js) three-t
 
 ```text
 quizify/
+├── .gitignore                    # Excludes .env, node_modules, dist, and log files
 ├── ARCHITECTURE.md               # Architecture & beginner-friendly plan
-├── README.md                     # Setup, environment variables, and run guide
+├── README.md                     # Setup, environment variables, and Vercel deployment guide
+├── package.json                  # Root scripts (npm run dev / test / build / seed)
+├── scripts/
+│   └── dev.mjs                   # Launches server and client together locally
 ├── client/                       # Frontend React application (Vite)
+│   ├── .env.example              # Optional VITE_API_URL template for production
 │   ├── index.html                # Main HTML shell + Google Fonts (Inter/Poppins)
 │   ├── package.json              # React, React Router, Vite, Vitest dependencies
+│   ├── vercel.json               # SPA fallback rewrite to /index.html
 │   ├── vite.config.js            # Dev proxy (/api -> http://localhost:5000)
 │   └── src/
 │       ├── main.jsx              # React entry point
@@ -53,31 +59,36 @@ quizify/
 │       ├── context/
 │       │   └── AuthContext.jsx   # Global auth state (login, register, logout)
 │       ├── services/
-│       │   └── api.js            # Fetch wrapper adding Authorization Bearer token
+│       │   └── api.js            # Fetch wrapper using VITE_API_URL + Bearer token
 │       ├── components/
 │       │   ├── Navbar.jsx        # Responsive header + mobile drawer menu
 │       │   ├── Footer.jsx        # Education-themed footer
 │       │   ├── ProtectedRoute.jsx# Guards student & admin routes
 │       │   ├── QuizCard.jsx      # Subject-wise quiz card component
 │       │   └── QuizFormModal.jsx # Admin Create / Edit quiz builder form
-│       └── pages/
-│           ├── HomePage.jsx      # Landing page ("QUIZIFY – Making Learning Interactive")
-│           ├── LoginPage.jsx     # Student & Admin login form
-│           ├── RegisterPage.jsx  # Student registration form
-│           ├── DashboardPage.jsx # Student dashboard (stats + subject quiz browser)
-│           ├── QuizPlayPage.jsx  # Interactive MCQ runner with timer & progress
-│           ├── ResultPage.jsx    # Auto-graded score breakdown & answer review
-│           ├── HistoryPage.jsx   # Student's past quiz attempts
-│           ├── LeaderboardPage.jsx# Global & subject-wise rankings
-│           └── AdminDashboardPage.jsx # Admin quiz CRUD management
+│       ├── pages/
+│       │   ├── HomePage.jsx      # Landing page ("QUIZIFY – Making Learning Interactive")
+│       │   ├── LoginPage.jsx     # Student & Admin login form
+│       │   ├── RegisterPage.jsx  # Student registration form
+│       │   ├── DashboardPage.jsx # Student dashboard (stats + subject quiz browser)
+│       │   ├── QuizPlayPage.jsx  # Interactive MCQ runner with timer & progress
+│       │   ├── ResultPage.jsx    # Auto-graded score breakdown & answer review
+│       │   ├── HistoryPage.jsx   # Student's past quiz attempts
+│       │   ├── LeaderboardPage.jsx# Global & subject-wise rankings
+│       │   └── AdminDashboardPage.jsx # Admin quiz CRUD management
+│       └── tests/
+│           └── App.test.jsx      # Automated frontend UI & routing tests
 └── server/                       # Backend Node.js + Express.js API
+    ├── api/
+    │   └── index.js              # Vercel serverless entry exporting Express app
     ├── package.json              # Express, Mongoose, bcryptjs, jsonwebtoken, cors
+    ├── vercel.json               # Routes all requests to /api/index.js
     ├── .env.example              # PORT, MONGO_URI, JWT_SECRET template
     └── src/
-        ├── app.js                # Express app setup (middleware, routes, error handler)
-        ├── index.js              # DB connection + HTTP server startup
+        ├── app.js                # Express app setup (CORS, DB middleware, routes, error handler)
+        ├── index.js              # Local DB connection + HTTP server startup
         ├── config/
-        │   └── db.js             # Mongoose connection helper
+        │   └── db.js             # Cached Mongoose connection helper (defaults dbName: quizify)
         ├── models/
         │   ├── User.js           # User schema (student / admin)
         │   ├── Quiz.js           # Quiz + embedded Question schema
@@ -90,9 +101,11 @@ quizify/
         │   ├── attemptRoutes.js  # GET /my history & single attempt details
         │   └── leaderboardRoutes.js # GET top performers (all or by subject)
         ├── utils/
+        │   ├── seed.js           # CLI entry for starter seed
         │   └── seedData.js       # Sample subject quizzes & demo accounts
         └── tests/
-            └── api.test.js       # Automated end-to-end API & DB tests
+            ├── unit.test.js      # Automated unit, CORS, handler, and route guard tests
+            └── integration.test.js # Full MongoDB CRUD & scoring integration tests
 ```
 
 ---

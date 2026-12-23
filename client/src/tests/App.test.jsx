@@ -277,4 +277,150 @@ describe('QUIZIFY Frontend', () => {
       expect(screen.queryByText('Physics Motion')).not.toBeInTheDocument();
     });
   });
+
+  it('logs in an admin user and supports editing an existing quiz', async () => {
+    const user = userEvent.setup();
+    let quizTitle = 'Old Quiz Title';
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url, options = {}) => {
+        if (url === '/api/auth/login' && options.method === 'POST') {
+          return jsonResponse({
+            token: 'admin-jwt',
+            user: { _id: 'admin1', name: 'Prof. Admin', email: 'admin@quizify.edu', role: 'admin' },
+          });
+        }
+        if (url === '/api/quizzes' && (!options.method || options.method === 'GET')) {
+          return jsonResponse({
+            quizzes: [
+              {
+                _id: 'q-edit-1',
+                title: quizTitle,
+                subject: 'Physics',
+                difficulty: 'Beginner',
+                timeLimitMinutes: 10,
+                questionCount: 1,
+              },
+            ],
+          });
+        }
+        if (url === '/api/quizzes/q-edit-1/admin') {
+          return jsonResponse({
+            quiz: {
+              _id: 'q-edit-1',
+              title: quizTitle,
+              subject: 'Physics',
+              difficulty: 'Beginner',
+              timeLimitMinutes: 10,
+              description: 'Basics',
+              questions: [
+                {
+                  questionText: 'Unit of force?',
+                  options: ['Newton', 'Joule', 'Watt', 'Ohm'],
+                  correctOptionIndex: 0,
+                  explanation: 'SI unit is Newton.',
+                },
+              ],
+            },
+          });
+        }
+        if (url === '/api/quizzes/q-edit-1' && options.method === 'PUT') {
+          const body = JSON.parse(options.body);
+          quizTitle = body.title;
+          return jsonResponse({ quiz: { _id: 'q-edit-1', ...body, questionCount: 1 } });
+        }
+        return jsonResponse({});
+      })
+    );
+
+    renderWithRouter(['/login']);
+
+    await user.type(screen.getByLabelText(/Email Address/i), 'admin@quizify.edu');
+    await user.type(screen.getByLabelText(/Password/i), 'admin123');
+    await user.click(screen.getByRole('button', { name: /Sign In/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Old Quiz Title')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /Edit/i }));
+    const titleInput = await screen.findByLabelText(/Quiz Title/i);
+    await user.clear(titleInput);
+    await user.type(titleInput, 'Updated Physics Title');
+    await user.click(screen.getByRole('button', { name: /Update Quiz/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Updated Physics Title')).toBeInTheDocument();
+    });
+  });
+
+  it('renders student quiz history and subject-filtered leaderboard', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('quizify_token', 'student-token');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url) => {
+        if (url === '/api/auth/me') {
+          return jsonResponse({
+            user: { _id: 'u1', name: 'Aarav', email: 'aarav@example.com', role: 'student' },
+          });
+        }
+        if (url === '/api/attempts/my') {
+          return jsonResponse({
+            attempts: [
+              {
+                _id: 'att-10',
+                quizTitle: 'Algebra Basics',
+                subject: 'Mathematics',
+                score: 4,
+                totalQuestions: 5,
+                percentage: 80,
+                timeTakenSeconds: 40,
+                completedAt: '2026-12-20T10:00:00.000Z',
+              },
+            ],
+            stats: { totalAttempts: 1, averagePercentage: 80, bestPercentage: 80, totalPoints: 4 },
+          });
+        }
+        if (url === '/api/leaderboard') {
+          return jsonResponse({
+            leaderboard: [
+              { userId: 'u1', name: 'Aarav', attemptsCount: 1, totalPoints: 4, averagePercentage: 80, bestPercentage: 80 },
+            ],
+            subjects: ['Mathematics'],
+          });
+        }
+        if (url === '/api/leaderboard?subject=Mathematics') {
+          return jsonResponse({
+            leaderboard: [
+              { userId: 'u1', name: 'Aarav', attemptsCount: 1, totalPoints: 4, averagePercentage: 80, bestPercentage: 80 },
+            ],
+            subjects: ['Mathematics'],
+          });
+        }
+        return jsonResponse({});
+      })
+    );
+
+    renderWithRouter(['/history']);
+
+    await waitFor(() => {
+      expect(screen.getByText('Algebra Basics')).toBeInTheDocument();
+      expect(screen.getByText('4 / 5')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getAllByRole('link', { name: /^Leaderboard$/i })[0]);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /QUIZIFY Leaderboard/i })).toBeInTheDocument();
+      expect(screen.getByText('You')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Mathematics' }));
+    await waitFor(() => {
+      expect(screen.getByText('4 pts')).toBeInTheDocument();
+    });
+  });
 });

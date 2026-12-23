@@ -46,6 +46,10 @@ export function createApp() {
   );
   app.use(express.json({ limit: '1mb' }));
 
+  app.get('/', (_req, res) => {
+    res.json({ status: 'ok', app: 'QUIZIFY API', health: '/api/health' });
+  });
+
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', app: 'QUIZIFY API' });
   });

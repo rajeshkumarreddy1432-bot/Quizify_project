@@ -119,3 +119,15 @@ npm test
 
 ### Step 3: MongoDB Atlas Network Access
 Vercel serverless functions use dynamic outbound IP addresses. In **MongoDB Atlas -> Security -> Network Access -> IP Access List**, ensure your cluster allows connections from your deployed Vercel backend (e.g., `0.0.0.0/0` or your chosen Atlas network access rule).
+
+---
+
+## Final Project Checklist (Demo & Submission Ready)
+- [x] Blue & purple responsive React frontend (`client/`) verified for laptop and mobile
+- [x] Express + Mongoose backend (`server/`) with JWT auth, bcrypt hashing, auto score grading, history, leaderboard, and admin CRUD
+- [x] Vercel serverless configs (`server/api/index.js`, `server/vercel.json`, `client/vercel.json`)
+- [x] `.gitignore` excludes all `.env` files, `node_modules/`, and `dist/`
+- [ ] Push latest changes to GitHub (`git push` after user approval)
+- [ ] Deploy `server/` and `client/` to Vercel with environment variables (`MONGO_URI`, `JWT_SECRET`, `CLIENT_ORIGIN`, `VITE_API_URL`)
+- [ ] Allow Vercel network access in MongoDB Atlas
+

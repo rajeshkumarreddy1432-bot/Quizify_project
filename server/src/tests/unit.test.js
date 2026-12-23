@@ -78,6 +78,10 @@ describe('QUIZIFY Backend Unit & Route Guard Tests', () => {
       const serverlessRes = await request(vercelHandler).get('/api/health');
       assert.equal(serverlessRes.status, 200);
       assert.equal(serverlessRes.body.status, 'ok');
+
+      const rootRes = await request(vercelHandler).get('/');
+      assert.equal(rootRes.status, 200);
+      assert.equal(rootRes.body.health, '/api/health');
     } finally {
       if (prevOrigin === undefined) {
         delete process.env.CLIENT_ORIGIN;

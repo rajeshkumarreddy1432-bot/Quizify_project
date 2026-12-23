@@ -22,10 +22,21 @@ export async function connectDB(mongoUri) {
 
   const uri = mongoUri || process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/quizify';
 
+  // Ensure Mongoose uses the "quizify" database when the URI path omits a database name.
+  let connectOptions = {};
+  try {
+    const parsed = new URL(uri);
+    if (!parsed.pathname || parsed.pathname === '/') {
+      connectOptions = { dbName: 'quizify' };
+    }
+  } catch {
+    // Non-standard URI strings are passed through as-is; Mongoose will validate them.
+  }
+
   if (!globalCache.promise) {
     mongoose.set('strictQuery', true);
     globalCache.promise = mongoose
-      .connect(uri)
+      .connect(uri, connectOptions)
       .then((mongooseInstance) => mongooseInstance.connection);
   }
 
