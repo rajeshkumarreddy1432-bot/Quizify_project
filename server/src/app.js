@@ -1,25 +1,63 @@
 import cors from 'cors';
 import express from 'express';
+import { connectDB } from './config/db.js';
 import attemptRoutes from './routes/attemptRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import leaderboardRoutes from './routes/leaderboardRoutes.js';
 import quizRoutes from './routes/quizRoutes.js';
 
+function getAllowedOrigins() {
+  const raw = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+  return raw
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+}
+
+// Ensures MongoDB is connected before database-dependent routes execute (for serverless cold starts).
+function ensureDbForRoute({ requireAuthHeader = false, skipAuthCheckForPaths = [] } = {}) {
+  return async (req, _res, next) => {
+    const needsAuthHeader = requireAuthHeader && !skipAuthCheckForPaths.includes(req.path);
+    if (needsAuthHeader && !req.headers.authorization?.startsWith('Bearer ')) {
+      return next();
+    }
+    try {
+      await connectDB();
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  };
+}
+
 export function createApp() {
   const app = express();
 
-  const allowedOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
-  app.use(cors({ origin: allowedOrigin }));
+  const allowedOrigins = getAllowedOrigins();
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+          return callback(null, true);
+        }
+        return callback(null, false);
+      },
+    })
+  );
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', app: 'QUIZIFY API' });
   });
 
-  app.use('/api/auth', authRoutes);
-  app.use('/api/quizzes', quizRoutes);
-  app.use('/api/attempts', attemptRoutes);
-  app.use('/api/leaderboard', leaderboardRoutes);
+  app.use(
+    '/api/auth',
+    ensureDbForRoute({ requireAuthHeader: true, skipAuthCheckForPaths: ['/register', '/login'] }),
+    authRoutes
+  );
+  app.use('/api/quizzes', ensureDbForRoute({ requireAuthHeader: true }), quizRoutes);
+  app.use('/api/attempts', ensureDbForRoute({ requireAuthHeader: true }), attemptRoutes);
+  app.use('/api/leaderboard', ensureDbForRoute({ requireAuthHeader: true }), leaderboardRoutes);
 
   // 404 handler for unknown API endpoints
   app.use('/api', (_req, res) => {

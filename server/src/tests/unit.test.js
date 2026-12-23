@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import request from 'supertest';
+import vercelHandler from '../../api/index.js';
 import { createApp } from '../app.js';
+import { connectDB } from '../config/db.js';
 import { gradeQuizAttempt } from '../routes/quizRoutes.js';
 
 describe('QUIZIFY Backend Unit & Route Guard Tests', () => {
@@ -49,7 +51,45 @@ describe('QUIZIFY Backend Unit & Route Guard Tests', () => {
     const quizzesRes = await request(app).get('/api/quizzes');
     assert.equal(quizzesRes.status, 401);
 
+    const meRes = await request(app).get('/api/auth/me');
+    assert.equal(meRes.status, 401);
+
     const notFoundRes = await request(app).get('/api/non-existent');
     assert.equal(notFoundRes.status, 404);
+  });
+
+  it('exports Vercel serverless handler and supports comma-separated CLIENT_ORIGIN values', async () => {
+    const prevOrigin = process.env.CLIENT_ORIGIN;
+    process.env.CLIENT_ORIGIN = 'https://quizify-app.vercel.app, http://localhost:5173';
+    try {
+      const app = createApp();
+      const allowedRes = await request(app)
+        .get('/api/health')
+        .set('Origin', 'https://quizify-app.vercel.app');
+      assert.equal(allowedRes.status, 200);
+      assert.equal(allowedRes.headers['access-control-allow-origin'], 'https://quizify-app.vercel.app');
+
+      const blockedRes = await request(app)
+        .get('/api/health')
+        .set('Origin', 'https://untrusted.example.com');
+      assert.equal(blockedRes.status, 200);
+      assert.equal(blockedRes.headers['access-control-allow-origin'], undefined);
+
+      const serverlessRes = await request(vercelHandler).get('/api/health');
+      assert.equal(serverlessRes.status, 200);
+      assert.equal(serverlessRes.body.status, 'ok');
+    } finally {
+      if (prevOrigin === undefined) {
+        delete process.env.CLIENT_ORIGIN;
+      } else {
+        process.env.CLIENT_ORIGIN = prevOrigin;
+      }
+    }
+  });
+
+  it('resets cached MongoDB promise if connection fails', async () => {
+    await assert.rejects(() => connectDB('invalid://bad-uri'));
+    assert.equal(globalThis.__quizifyMongoose?.promise, null);
+    assert.equal(globalThis.__quizifyMongoose?.conn, null);
   });
 });

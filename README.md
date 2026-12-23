@@ -15,8 +15,9 @@ A full-stack **MERN** (MongoDB, Express.js, React.js, Node.js) interactive learn
 ---
 
 ## Project Structure
-- `client/` — React + Vite frontend (`src/pages`, `src/components`, `src/context`, `src/services`)
-- `server/` — Node.js + Express + Mongoose backend (`src/models`, `src/routes`, `src/middleware`, `src/utils`)
+- `client/` — React + Vite frontend (`src/pages`, `src/components`, `src/context`, `src/services`, `vercel.json`)
+- `server/` — Node.js + Express + Mongoose backend (`api/index.js`, `src/models`, `src/routes`, `src/middleware`, `src/utils`, `vercel.json`)
+- `scripts/` — Root dev launcher (`npm run dev`)
 - `ARCHITECTURE.md` — Full system diagram, schema design, and API contract
 
 ---
@@ -24,7 +25,11 @@ A full-stack **MERN** (MongoDB, Express.js, React.js, Node.js) interactive learn
 ## Setup & Running Locally
 
 ### 1. Configure Backend Environment
-Copy `server/.env.example` to `server/.env` and set your MongoDB connection string (`MONGO_URI`) and `JWT_SECRET`.
+Copy `server/.env.example` to `server/.env` and set:
+- `MONGO_URI` — Your MongoDB Atlas connection string (ensure `/quizify` is in the path, e.g., `mongodb+srv://<user>:<password>@<cluster>.mongodb.net/quizify?retryWrites=true&w=majority`)
+- `JWT_SECRET` — A random 32+ character secret string (generate locally with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`)
+- `PORT=5000`
+- *(Optional)* `CLIENT_ORIGIN=http://localhost:5173`
 
 ### 2. Install Dependencies
 ```bash
@@ -47,6 +52,11 @@ Starter demo accounts created by `npm run seed` (only when the database has zero
 - **Student**: `student@quizify.edu` / `student123`
 
 ### 4. Start Both Servers
+From the root `quizify/` folder (on Windows PowerShell use `npm.cmd`):
+```bash
+npm run dev
+```
+Or run each server separately in two terminals:
 ```bash
 # Terminal 1 (Backend on http://localhost:5000)
 cd server
@@ -57,13 +67,55 @@ cd client
 npm run dev
 ```
 
-### 5. Run Automated Tests
+### 5. Run Tests & Production Build
 ```bash
 # Frontend tests (Vitest + React Testing Library)
 cd client
 npm test
 
-# Backend unit + MongoDB integration tests (uses in-memory MongoDB automatically, or TEST_MONGO_URI if set)
+# Frontend production build
+npm run build
+
+# Backend unit tests
 cd ../server
+node --test src/tests/unit.test.js
+
+# Full backend suite (uses mongodb-memory-server, or TEST_MONGO_URI if set)
 npm test
 ```
+
+---
+
+## Deploying to Vercel (Separate Frontend & Backend Projects)
+
+### Step 1: Deploy Backend (`server/`)
+1. Push your `quizify` repo to GitHub (verify `.gitignore` excludes `.env`, `server/.env`, `node_modules/`, and `dist/`).
+2. In Vercel, click **Add New -> Project** and import your repository.
+3. Configure:
+   - **Root Directory**: `server`
+   - **Framework Preset**: `Other`
+   - **Install Command**: `npm install --omit=dev`
+   - **Build Command**: *(leave empty)*
+   - **Output Directory**: *(leave empty)*
+   - **Node.js Version**: `20.x` (or `22.x`)
+4. Add **Environment Variables**:
+   - `MONGO_URI` — Your MongoDB Atlas connection string with `/quizify`
+   - `JWT_SECRET` — Your long random secret
+   - `CLIENT_ORIGIN` — Initially `http://localhost:5173` (after Step 2, update to `https://your-frontend.vercel.app,http://localhost:5173`)
+5. Deploy and verify `https://your-backend.vercel.app/api/health` returns `{"status":"ok","app":"QUIZIFY API"}`.
+
+### Step 2: Deploy Frontend (`client/`)
+1. In Vercel, click **Add New -> Project** and import the same repository a second time.
+2. Configure:
+   - **Root Directory**: `client`
+   - **Framework Preset**: `Vite`
+   - **Install Command**: `npm install`
+   - **Build Command**: `npm run build`
+   - **Output Directory**: `dist`
+3. Add **Environment Variable**:
+   - `VITE_API_URL` = `https://your-backend.vercel.app` *(no trailing slash)*
+4. Deploy and copy your frontend URL (`https://your-frontend.vercel.app`).
+5. Go back to your **Backend** Vercel project -> **Settings -> Environment Variables** -> update `CLIENT_ORIGIN` to include `https://your-frontend.vercel.app` and redeploy the backend.
+
+### Step 3: MongoDB Atlas Network Access
+Vercel serverless functions use dynamic outbound IP addresses. In **MongoDB Atlas -> Security -> Network Access -> IP Access List**, ensure your cluster allows connections from your deployed Vercel backend (e.g., `0.0.0.0/0` or your chosen Atlas network access rule).

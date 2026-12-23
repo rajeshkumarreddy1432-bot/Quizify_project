@@ -2,6 +2,7 @@
 // Every request automatically attaches the saved JWT token when present.
 
 const TOKEN_KEY = 'quizify_token';
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
 export function getStoredToken() {
   return localStorage.getItem(TOKEN_KEY);
@@ -28,13 +29,13 @@ export async function apiRequest(endpoint, options = {}) {
 
   let response;
   try {
-    response = await fetch(`/api${endpoint}`, {
+    response = await fetch(`${API_BASE_URL}/api${endpoint}`, {
       ...options,
       headers,
     });
   } catch {
     throw new Error(
-      'Unable to reach the QUIZIFY server. Make sure the backend API is running on port 5000.'
+      'Unable to reach the QUIZIFY server. Make sure the backend API is running.'
     );
   }
 
